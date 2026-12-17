@@ -90,11 +90,7 @@ internal fun BackgroundNotificationSettings() {
                 ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("التشغيل المستمر في الخلفية", style = MaterialTheme.typography.bodyMedium)
-                Switch(checked = continuous, onCheckedChange = { enabled ->
-                    continuous = enabled
-                    CloudContinuousListening.setEnabled(context, enabled)
-                    if (enabled) CloudContinuousListening.startFromVisibleApp(context)
-                })
+                Switch(checked = false, onCheckedChange = null, enabled = false)
             }
             Text(if (running) "خدمة الخلفية تعمل الآن" else if (continuous) "خدمة الخلفية لم تبدأ بعد" else "التشغيل المستمر متوقف",
                 style = MaterialTheme.typography.bodySmall)

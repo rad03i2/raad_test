@@ -2,12 +2,9 @@ package com.radwan.raadpharmacy.ui.screens
 
 import com.radwan.raadpharmacy.ui.components.rememberLedgerFlingBehavior
 
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,28 +17,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,20 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.radwan.raadpharmacy.BuildConfig
 import com.radwan.raadpharmacy.PharmacyLedgerViewModel
-import com.radwan.raadpharmacy.cloud.CloudSyncRuntime
-import com.radwan.raadpharmacy.data.AutoBackupInterval
-import com.radwan.raadpharmacy.data.BackupPreview
 import com.radwan.raadpharmacy.ui.components.ScreenTopBar
 import com.radwan.raadpharmacy.ui.components.SectionTitle
-import com.radwan.raadpharmacy.util.SignOutChallenge
-import com.radwan.raadpharmacy.util.formatDate
-import com.radwan.raadpharmacy.util.formatTime
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun SettingsScreenV10(
@@ -90,11 +66,7 @@ fun SettingsScreenV10(
     var working by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var showAbout by remember { mutableStateOf(false) }
-    var showSignOutConfirm by remember { mutableStateOf(false) }
-    var signOutAnswer by remember { mutableStateOf("") }
     var showTypography by remember { mutableStateOf(false) }
-    var showAppUpdater by rememberSaveable { mutableStateOf(false) }
-    var showLocalBackups by rememberSaveable { mutableStateOf(false) }
     var showAdditionalSettings by rememberSaveable { mutableStateOf(false) }
     var showMissingPhoneCustomers by rememberSaveable { mutableStateOf(false) }
     var showBulkAreas by rememberSaveable { mutableStateOf(false) }
@@ -209,7 +181,8 @@ fun SettingsScreenV10(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { CloudAccountPanelV330() }
-            
+            item { BackgroundNotificationSettings() }
+
             item { SectionTitle("البيانات والنسخ الاحتياطي") }
 
             item {

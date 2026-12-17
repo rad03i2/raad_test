@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,9 +18,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Refresh
@@ -29,7 +26,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sms
 import com.radwan.raadpharmacy.followup.*
 import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -78,7 +74,6 @@ import com.radwan.raadpharmacy.util.StatementDocumentRenderer
 import com.radwan.raadpharmacy.util.StatementShare
 import com.radwan.raadpharmacy.util.StatementSnapshot
 import com.radwan.raadpharmacy.util.formatMoney
-import com.radwan.raadpharmacy.util.validatedIraqiWhatsappPhone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -138,7 +133,7 @@ fun SmartDebtFollowupV316(
     var records by remember { mutableStateOf(DebtFollowupEngine.build(customers, movements)) }
     var sharing by remember { mutableStateOf<String?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
-    var missingPhoneFor by remember { mutableStateOf<String?>(null) }
+    var preview by remember { mutableStateOf<ReceiptPreview?>(null) }
     var lastSharedId by remember { mutableStateOf<String?>(null) }
     val manualStore = remember(context) { ManualFollowupStore.get(context) }
     val manualState by manualStore.state.collectAsStateWithLifecycle()
@@ -249,15 +244,10 @@ fun SmartDebtFollowupV316(
         }
     }
 
-    fun share(id: String, useSystemChooser: Boolean = false) {
+    fun share(id: String) {
         if (sharing != null) return
         val record = records.firstOrNull { it.customer.id == id } ?: return
         val customer = record.customer
-        val digits = validatedIraqiWhatsappPhone(customer.phone.orEmpty())
-        if (!useSystemChooser && digits == null) {
-            missingPhoneFor = id
-            return
-        }
         // Double taps are blocked synchronously before launching work.
         returnIndex = listState.firstVisibleItemIndex
         returnOffset = listState.firstVisibleItemScrollOffset
@@ -288,19 +278,20 @@ fun SmartDebtFollowupV316(
                 check(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                     "ارجع إلى شاشة المتابعة واضغط مشاركة الوصل مرة أخرى."
                 }
-                val request = reminderStore.stage(reminderCase)
-                pending = request
-                if(file==null) {
-                    if(useSystemChooser) StatementShare.shareText(context, caption)
-                    else StatementShare.shareTextToWhatsappContact(context, caption, digits.orEmpty())
-                } else if (useSystemChooser) {
-                    StatementShare.shareImageToWhatsappPicker(context, file, caption)
-                } else {
-                    StatementShare.shareImageToWhatsappContact(context, file, caption, digits.orEmpty())
+                preview = ReceiptPreview(file, caption) {
+                    preview = null
+                    runCatching {
+                        val request = reminderStore.stage(reminderCase)
+                        pending = request
+                        if (file == null) StatementShare.shareText(context, caption)
+                        else StatementShare.shareImageToWhatsappPicker(context, file, caption)
+                        reminderStore.launched(request.token)
+                    }.onFailure {
+                        pending?.let { runCatching { reminderStore.discard(it.token) } }
+                        returnAway = false
+                        statusMessage = "تعذر فتح شاشة المشاركة."
+                    }
                 }
-                reminderStore.launched(request.token)
-                // Launching WhatsApp is not proof of sending. ON_RESUME asks the
-                // user to confirm after an actual pause/resume round trip.
             } catch (cancelled: CancellationException) {
                 pending?.let { runCatching { reminderStore.discard(it.token) } }
                 throw cancelled
@@ -334,7 +325,7 @@ fun SmartDebtFollowupV316(
                 }
             },
             onCanceled = ::discardRequest,
-            onAlternative = { discardRequest(); share(request.case.customerId, useSystemChooser = true) }
+            onAlternative = { discardRequest(); share(request.case.customerId) }
         )
     }
 
@@ -348,23 +339,13 @@ fun SmartDebtFollowupV316(
                 lastSharedId?.let { id ->
                     TextButton(onClick = {
                         statusMessage = null
-                        share(id, useSystemChooser = true)
+                        share(id)
                     }) { Text("مشاركة بديلة") }
                 }
             }
         )
     }
-    missingPhoneFor?.let { id ->
-        AlertDialog(
-            onDismissRequest = { missingPhoneFor = null },
-            title = { Text("رقم الهاتف غير صالح") },
-            text = { Text("يلزم رقم موبايل عراقي صحيح لهذا الزبون قبل فتح مشاركة واتساب.") },
-            confirmButton = {
-                TextButton(onClick = { missingPhoneFor = null; onCustomer(id) }) { Text("عرض بيانات الزبون") }
-            },
-            dismissButton = { TextButton(onClick = { missingPhoneFor = null }) { Text("إلغاء") } }
-        )
-    }
+    preview?.let { ReceiptPreviewDialog(it) { preview = null; returnAway = false } }
 
     Scaffold(topBar = { ScreenTopBar("متابعة الحسابات", onBack) }) { padding ->
         LazyColumn(

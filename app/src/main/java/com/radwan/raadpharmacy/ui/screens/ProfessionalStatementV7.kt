@@ -16,10 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sms
@@ -156,105 +153,36 @@ fun StatementScreenV7(
             else ReadyMessages.textOnlyFor(context, account, snapshot.currentBalance)
     }
 
-    fun shareImage(whatsappOnly: Boolean) {
-        if (working) return
-        if (whatsappOnly && customer.phone.isNullOrBlank()) {
-            statusMessage = "لا يوجد رقم هاتف محفوظ لهذا الزبون لفتح محادثته على WhatsApp."
-            return
-        }
+    var preview by remember(customerId) { mutableStateOf<ReceiptPreview?>(null) }
+    preview?.let { ReceiptPreviewDialog(it) { preview = null } }
 
-        // Capture the entire receipt before rendering: a recomposition/navigation
-        // must not mix one customer's image with another customer's recipient/text.
-        val receipt = snapshot
-        val attachImage = com.radwan.raadpharmacy.followup.FollowupShareSettings(context).includeImage()
-        val caption = statementMessage()
-        val recipient = customer.phone.orEmpty()
-        working = true
-        scope.launch {
-            try {
-                if(!attachImage) {
-                    if(whatsappOnly) StatementShare.shareTextToWhatsappContact(context,caption,recipient)
-                    else StatementShare.shareText(context,caption)
-                    return@launch
-                }
-                val file = withContext(Dispatchers.IO) {
-                    StatementDocumentRenderer.createPng(context, receipt)
-                }
-                if (whatsappOnly) {
-                    StatementShare.shareImageToWhatsappContact(
-                        context = context,
-                        file = file,
-                        message = caption,
-                        phone = recipient
-                    )
-                } else {
-                    StatementShare.shareImage(
-                        context,
-                        file,
-                        caption,
-                        false
-                    )
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                statusMessage = error.message ?: "تعذر فتح WhatsApp أو تجهيز صورة كشف الحساب."
-            } finally {
-                working = false
-            }
-        }
-    }
-
-    fun shareWhatsappFallback() {
+    fun previewStatement(messages: Boolean = false) {
         if (working) return
         val receipt = snapshot
-        val attachImage = com.radwan.raadpharmacy.followup.FollowupShareSettings(context).includeImage()
+        val attach = com.radwan.raadpharmacy.followup.FollowupShareSettings(context).includeImage()
         val caption = statementMessage()
         working = true
         scope.launch {
             try {
-                if(!attachImage) {StatementShare.shareText(context,caption);return@launch}
-                val file = withContext(Dispatchers.IO) {
+                val png = if (attach) withContext(Dispatchers.IO) {
                     StatementDocumentRenderer.createPng(context, receipt)
+                } else null
+                preview = ReceiptPreview(png, caption) {
+                    preview = null
+                    runCatching {
+                        when {
+                            png == null -> StatementShare.shareText(context, caption)
+                            messages -> StatementShare.shareImageToMessages(context, png, caption, "")
+                            else -> StatementShare.shareImageToWhatsappPicker(context, png, caption)
+                        }
+                    }.onFailure { statusMessage = "تعذر فتح شاشة المشاركة." }
                 }
-                StatementShare.shareImageToWhatsappPicker(context, file, caption)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (error: Exception) {
-                statusMessage = error.message ?: "تعذر فتح واجهة مشاركة الصورة والنص."
+            } catch (_: Exception) {
+                statusMessage = "تعذر تجهيز صورة كشف الحساب."
             } finally {
                 working = false
-            }
-        }
-    }
-
-    fun shareMessages() {
-        if (working) return
-        if (customer.phone.isNullOrBlank()) {
-            statusMessage = "لا يوجد رقم هاتف محفوظ لهذا الزبون لإرسال الكشف عبر الرسائل."
-            return
-        }
-
-        scope.launch {
-            working = true
-            val result = runCatching {
-                if(!com.radwan.raadpharmacy.followup.FollowupShareSettings(context).includeImage()) {
-                    StatementShare.shareTextToMessages(context, statementMessage(), customer.phone.orEmpty())
-                    return@runCatching
-                }
-                val file = withContext(Dispatchers.IO) {
-                    StatementDocumentRenderer.createPng(context, snapshot)
-                }
-                StatementShare.shareImageToMessages(
-                    context = context,
-                    file = file,
-                    message = statementMessage(),
-                    phone = customer.phone.orEmpty()
-                )
-            }
-            working = false
-            if (result.isFailure) {
-                statusMessage = "تعذر فتح تطبيق الرسائل أو تجهيز صورة كشف الحساب."
             }
         }
     }
@@ -286,8 +214,8 @@ fun StatementScreenV7(
                 StatementWhatsappActions(
                     working = working,
                     hasPhone = !customer.phone.isNullOrBlank(),
-                    onDirectShare = { shareImage(true) },
-                    onChooseRecipient = ::shareWhatsappFallback
+                    onDirectShare = { previewStatement() },
+                    onChooseRecipient = { previewStatement() }
                 )
                 }
             }
@@ -400,7 +328,7 @@ fun StatementScreenV7(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
-                        onClick = { shareImage(false) },
+                        onClick = { previewStatement() },
                         enabled = !working,
                         modifier = Modifier.weight(1f).height(54.dp),
                         shape = MaterialTheme.shapes.medium
@@ -409,7 +337,7 @@ fun StatementScreenV7(
                         Text("مشاركة صورة", modifier = Modifier.padding(horizontal = 5.dp))
                     }
                     OutlinedButton(
-                        onClick = ::shareMessages,
+                        onClick = { previewStatement(messages = true) },
                         enabled = !working && !customer.phone.isNullOrBlank(),
                         modifier = Modifier.weight(1f).height(54.dp),
                         shape = MaterialTheme.shapes.medium

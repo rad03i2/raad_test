@@ -3,17 +3,10 @@ package com.radwan.raadpharmacy.shopping
 import android.content.Context
 import com.radwan.raadpharmacy.suppliers.*
 import androidx.work.*
-import com.radwan.raadpharmacy.cloud.CloudDeviceStore
-import com.radwan.raadpharmacy.cloud.CloudUiEvents
-import com.radwan.raadpharmacy.cloud.SupabaseProvider
 import io.github.jan.supabase.SupabaseClient
 import java.io.File
-import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.status.SessionStatus
-import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.*
 import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,11 +31,8 @@ internal class MedicineShoppingStore internal constructor(context: Context,
     internal val photos=ShoppingPhotos(app,root)
     internal val drafts=ShoppingComposerDraftStore(root)
     internal val suppliers=SupplierLocalStore(app,if(root==File(app.noBackupFilesDir,"medicine-shopping")) "supplier-ledger.db" else File(root,"suppliers.db").absolutePath)
-    private val client get()=clientOverride ?: SupabaseProvider.client
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private val started=AtomicBoolean(false)
-    private val signals=Channel<Unit>(Channel.CONFLATED)
-    private val networkMutex=Mutex()
     private val cacheMutex=Mutex()
     private val mutable=MutableStateFlow(ShoppingUiState())
     val state: StateFlow<ShoppingUiState> = mutable.asStateFlow()
@@ -88,7 +78,7 @@ internal class MedicineShoppingStore internal constructor(context: Context,
             photos.discardDraft(id)
             publishLocal(error=null)
         }
-        
+
     }
     suspend fun complete(id: String) = withContext(Dispatchers.IO) {
         cacheMutex.withLock {
@@ -97,7 +87,7 @@ internal class MedicineShoppingStore internal constructor(context: Context,
             photos.delete(owner.pharmacy,id)
             publishLocal(error=null)
         }
-        
+
     }
     suspend fun purchase(id: String) = withContext(Dispatchers.IO) {
         val purchased=cacheMutex.withLock {val owner=checkNotNull(identity()) {"تعذر تحديد حساب الصيدلية."}
@@ -107,18 +97,18 @@ internal class MedicineShoppingStore internal constructor(context: Context,
     suspend fun restore(id: String) = withContext(Dispatchers.IO) {
         cacheMutex.withLock {val owner=checkNotNull(identity()) {"تعذر تحديد حساب الصيدلية."}
             local.restore(owner,id);publishLocal(error=null)}
-        
+
     }
     suspend fun addArea(value: String) = withContext(Dispatchers.IO) {
         val name=value.trim().replace(Regex("[\\s\\p{Z}]+")," ")
         cacheMutex.withLock {val owner=checkNotNull(identity()) {"انتظر فتح حساب الصيدلية أولاً."}
             local.addArea(owner,name);publishLocal(error=null)}
-        
+
     }
     suspend fun addSupplier(row: SupplierEntry) = withContext(Dispatchers.IO) {
         cacheMutex.withLock {val owner=checkNotNull(identity()) {"انتظر اكتمال الاتصال بحساب الصيدلية أولاً."}
             suppliers.add(owner,row);publishLocal(error=null)}
-        
+
     }
     suspend fun refreshLocal() = withContext(Dispatchers.IO) {cacheMutex.withLock {local.expire();photos.reconcile(local);publishLocal()}}
     suspend fun sync(): Boolean { refreshLocal(); return true }

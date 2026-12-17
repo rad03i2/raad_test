@@ -2,10 +2,7 @@ package com.radwan.raadpharmacy.ui.screens
 
 import com.radwan.raadpharmacy.ui.components.rememberLedgerFlingBehavior
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -68,7 +65,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.core.content.ContextCompat
 import com.radwan.raadpharmacy.PharmacyLedgerViewModel
 import com.radwan.raadpharmacy.data.CustomerDuplicateMatches
 import com.radwan.raadpharmacy.data.CustomerFormDraft
@@ -129,7 +125,7 @@ fun AddCustomerScreenV12(
     var showContactPicker by remember { mutableStateOf(false) }
     var contactSearch by rememberSaveable { mutableStateOf("") }
     var contactEntries by remember { mutableStateOf<List<CustomerPhoneContact>>(emptyList()) }
-    var loadingContacts by remember { mutableStateOf(false) }
+    val loadingContacts = false
     var showConfirmation by remember { mutableStateOf(false) }
     var duplicateWarning by remember { mutableStateOf<CustomerDuplicateMatches?>(null) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
@@ -203,82 +199,10 @@ fun AddCustomerScreenV12(
         }
     }
 
-    fun loadContacts() {
-        if (loadingContacts) return
-        showContactPicker = true
-        contactSearch = ""
-        loadingContacts = true
-        scope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    val entries = mutableListOf<CustomerPhoneContact>()
-                    context.contentResolver.query(
-                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                        arrayOf(
-                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                            ContactsContract.CommonDataKinds.Phone.NUMBER
-                        ),
-                        "${ContactsContract.CommonDataKinds.Phone.NUMBER} IS NOT NULL AND " +
-                            "${ContactsContract.CommonDataKinds.Phone.NUMBER} != ''",
-                        null,
-                        "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE LOCALIZED ASC"
-                    )?.use { cursor ->
-                        val nameIndex = cursor.getColumnIndex(
-                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
-                        )
-                        val numberIndex = cursor.getColumnIndex(
-                            ContactsContract.CommonDataKinds.Phone.NUMBER
-                        )
-                        while (cursor.moveToNext()) {
-                            val rawNumber = if (numberIndex >= 0) {
-                                cursor.getString(numberIndex).orEmpty()
-                            } else {
-                                ""
-                            }
-                            val normalized = normalizeCustomerPhone(rawNumber)
-                            if (normalized.isNotBlank()) {
-                                entries += CustomerPhoneContact(
-                                    name = if (nameIndex >= 0) cursor.getString(nameIndex).orEmpty() else "",
-                                    displayNumber = rawNumber,
-                                    normalizedNumber = normalized
-                                )
-                            }
-                        }
-                    }
-                    entries.distinctBy { it.name + "|" + it.normalizedNumber }
-                }
-            }
-            result.onSuccess { loaded ->
-                contactEntries = loaded
-                if (loaded.isEmpty()) {
-                    showContactPicker = false
-                    infoMessage = "لم يتم العثور على أرقام هاتف في جهات الاتصال."
-                }
-            }.onFailure {
-                showContactPicker = false
-                infoMessage = "تعذر قراءة جهات الاتصال. تحقق من صلاحية الوصول ثم حاول مجددًا."
-            }
-            loadingContacts = false
-        }
-    }
-
-    val contactsPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) loadContacts()
-        else infoMessage = "اسمح للتطبيق بالوصول إلى جهات الاتصال لاختيار رقم الهاتف."
-    }
-
     fun pickContact() {
-        if (ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.READ_CONTACTS
-            ) == PackageManager.PERMISSION_GRANTED
-        ) {
-            loadContacts()
-        } else {
-            contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-        }
+        contactSearch = ""
+        contactEntries = demoContacts.map { CustomerPhoneContact(it.name, it.original, it.phone) }
+        showContactPicker = true
     }
 
     fun requestSave() {

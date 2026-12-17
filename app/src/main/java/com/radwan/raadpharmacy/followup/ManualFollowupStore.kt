@@ -2,15 +2,10 @@ package com.radwan.raadpharmacy.followup
 
 import android.content.Context
 import androidx.work.*
-import com.radwan.raadpharmacy.cloud.CloudUiEvents
-import com.radwan.raadpharmacy.cloud.SupabaseProvider
 import com.radwan.raadpharmacy.shopping.MedicineShoppingStore
 import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.*
 import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,19 +22,15 @@ internal class ManualFollowupStore internal constructor(context: Context,
     internal val local: ManualFollowupLocal=ManualFollowupLocal(context),
     private val enqueue: ()->Unit={FollowupSyncWorker.enqueue(context.applicationContext)}) {
     private val app=context.applicationContext
-    private val client get()=clientOverride ?: SupabaseProvider.client
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private val started=AtomicBoolean(false)
-    private val signals=Channel<Unit>(Channel.CONFLATED)
     private val cache=Mutex()
-    private val network=Mutex()
     private val mutable=MutableStateFlow(ManualFollowupState())
     @Volatile private var lastPulled=0L
     val state=mutable.asStateFlow()
     @Volatile var visible=false
     fun identity(): FollowupIdentity? = if(identityOverride!=null) identityOverride.invoke()
         else MedicineShoppingStore.get(app).identity()?.let {FollowupIdentity(it.owner,it.pharmacy)}
-    private fun verify(owner: FollowupIdentity) {check(identity()==owner && client.auth.currentSessionOrNull()?.user?.id==owner.owner) {"FOLLOWUP_SESSION_CHANGED"}}
     private fun publish(error: String?=null) {
         val owner=identity()
         mutable.value=ManualFollowupState(owner,owner?.let(local::list).orEmpty(),0,error)

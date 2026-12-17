@@ -1,10 +1,5 @@
 package com.radwan.raadpharmacy.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.provider.ContactsContract
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,29 +9,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal data class ContactPhoneOption(
     val name: String,
     val original: String,
     val phone: String
 )
+
+internal val demoContacts = listOf(
+    "بكر ناصر حسين" to "0771385207", "ثائر منذر صالح" to "0770694281",
+    "داود عمار هادي" to "0771927534", "رشيد رياض كاظم" to "0770856192",
+    "عبد الرحمن مثنى" to "0771452378", "مالك يحيى جليل" to "0770249573",
+    "نزار عماد خليل" to "0770561382", "وليد عدنان حسن" to "0771714395"
+).map { (name, phone) -> ContactPhoneOption(name, phone, phone) }
 
 internal fun normalizePickedPhone(raw: String): String {
     val digits = raw.filter(Char::isDigit)
@@ -57,64 +53,8 @@ internal fun ContactPhonePickerV3211(
     onSelected: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
     var search by remember { mutableStateOf("") }
-    var options by remember { mutableStateOf<List<ContactPhoneOption>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var failure by remember { mutableStateOf<String?>(null) }
-    var authorized by remember { mutableStateOf(
-        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) ==
-            PackageManager.PERMISSION_GRANTED
-    ) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        authorized = granted
-        if (!granted) {
-            failure = "لم تمنح صلاحية قراءة جهات الاتصال. يمكنك كتابة الرقم يدويًا."
-            loading = false
-        }
-    }
-    LaunchedEffect(Unit) {
-        if (!authorized) permission.launch(Manifest.permission.READ_CONTACTS)
-    }
-    LaunchedEffect(authorized) {
-        if (authorized) {
-            loading = true
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    val rows = mutableListOf<ContactPhoneOption>()
-                    context.contentResolver.query(
-                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                        arrayOf(
-                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                            ContactsContract.CommonDataKinds.Phone.NUMBER
-                        ),
-                        "${ContactsContract.CommonDataKinds.Phone.NUMBER} IS NOT NULL AND " +
-                            "${ContactsContract.CommonDataKinds.Phone.NUMBER} != ''",
-                        null,
-                        "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE LOCALIZED ASC"
-                    )?.use { cursor ->
-                        val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-                        val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                        while (cursor.moveToNext()) {
-                            val raw = if (numberIndex >= 0) cursor.getString(numberIndex).orEmpty() else ""
-                            val phone = normalizePickedPhone(raw)
-                            if (phone.isNotBlank()) {
-                                rows += ContactPhoneOption(
-                                    if (nameIndex >= 0) cursor.getString(nameIndex).orEmpty() else "",
-                                    raw,
-                                    phone
-                                )
-                            }
-                        }
-                    }
-                    rows.distinctBy { it.name + "|" + it.phone }
-                }
-            }
-            result.onSuccess { options = it }
-                .onFailure { failure = "تعذر قراءة جهات الاتصال. يمكنك كتابة الرقم يدويًا." }
-            loading = false
-        }
-    }
+    val options = demoContacts
     val visible = remember(options, search) {
         val query = search.trim().lowercase()
         if (query.isBlank()) options else options.filter {
@@ -134,8 +74,6 @@ internal fun ContactPhonePickerV3211(
                     singleLine = true
                 )
                 when {
-                    loading -> CircularProgressIndicator()
-                    failure != null -> Text(failure.orEmpty(), color = MaterialTheme.colorScheme.error)
                     visible.isEmpty() -> Text("لا توجد أرقام هاتف مطابقة.")
                     else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
                         items(visible, key = { it.name + "|" + it.phone }) { option ->

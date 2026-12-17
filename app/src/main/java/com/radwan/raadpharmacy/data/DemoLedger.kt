@@ -46,7 +46,7 @@ internal object DemoLedger {
                 (if (i % 2 == 0) "0771" else "0770") + random.nextInt(100000, 1000000)
             }.first { phones.add(it) }
             val client = Customer(id("customer/$i"), name, phone, areas[i % areas.size],
-                locations[(i * 3) % locations.size], createdAt = time(153 + random.nextInt(26)),
+                locations[(i * 3) % locations.size], createdAt = time(161 + random.nextInt(18)),
                 createdByName = team[i % 3].displayName)
             // Every pair has a positive net amount. Distribute the exact remaining
             // balance across 4–6 visits so prior payments never close the account.
