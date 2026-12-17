@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Keep the supplied artwork inside the adaptive icon safe area. -->
+    <item
+        android:drawable="@drawable/raad_launcher_artwork"
+        android:gravity="center"
+        android:width="72dp"
+        android:height="72dp" />
+</layer-list>

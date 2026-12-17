@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pharmacy_blue">#2563EB</color>
+    <color name="pharmacy_blue_dark">#1E3A8A</color>
+    <color name="pharmacy_turquoise">#0EA5A8</color>
+    <color name="pharmacy_background">#F7F9FC</color>
+</resources>

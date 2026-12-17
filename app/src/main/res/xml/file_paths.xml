@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path
+        name="shared_statements"
+        path="shared/" />
+    <cache-path
+        name="customer_photos_tmp"
+        path="customer_photos_tmp/" />
+    <cache-path name="verified_apk_updates" path="updates/" />
+    <cache-path name="medicine_shopping_camera" path="shopping_camera/" />
+</paths>

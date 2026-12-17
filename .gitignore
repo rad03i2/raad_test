@@ -1,0 +1,17 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+app/build/
+*.agekey
+*.dump
+*.dump.age
+*.tar.age
+*oauth-client*.json
+*oauth-credentials*.json
+__pycache__/
