@@ -1,0 +1,42 @@
+name: Offline app screenshots
+on:
+  push:
+    branches: ['showcase/screens']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      TZ: Asia/Baghdad
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: 'demo-android35-graphics-4.17'
+      - name: Capture original Compose screens and rendered receipts
+        run: |
+          gradle :app:testDebugUnitTest --tests '*ShowcaseScreensTest' --console=plain || {
+            cat app/build/test-results/testDebugUnitTest/TEST-*ShowcaseScreensTest.xml | head -80 || true
+            sleep 5
+            gradle :app:testDebugUnitTest --tests '*ShowcaseScreensTest' --console=plain
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Showcase
+          path: |
+            app/build/reports/showcase/
+            app/build/test-results/testDebugUnitTest/TEST-*ShowcaseScreensTest.xml
+          if-no-files-found: error
+          retention-days: 4
