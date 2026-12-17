@@ -2,6 +2,7 @@ name: Offline app screenshots
 on:
   push:
     branches: ['showcase/screens']
+    paths: ['app/src/test/**']
   workflow_dispatch:
 permissions:
   contents: read

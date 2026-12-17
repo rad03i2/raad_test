@@ -1,0 +1,43 @@
+name: Demo on Android
+on:
+  push:
+    branches: ['showcase/screens']
+    paths: ['.github/workflows/emulator.yml', 'tools/showcase.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Raad-Demo
+          run-id: 50143603847
+          github-token: ${{ github.token }}
+      - name: Verify the offline APK
+        run: echo '43167cac8a41c1f69afc42265230e2d4c782c8cbe3ae7d40afff2b73ae01376d  Raad-Demo.apk' | sha256sum -c -
+      - name: Configure hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -timezone Asia/Baghdad -camera-back none
+          script: python3 tools/showcase.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Emulator
+          path: gallery
+          retention-days: 4
