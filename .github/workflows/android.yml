@@ -1,0 +1,46 @@
+name: Android demo
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '*.kts', 'gradle.properties', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+      - name: Build offline APK
+        if: hashFiles('app/build.gradle.kts') != ''
+        run: gradle :app:assembleRelease --console=plain
+      - name: Verify signature, package ID and permissions
+        if: hashFiles('app/build.gradle.kts') != ''
+        shell: bash
+        run: |
+          set -eu
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cp app/build/outputs/apk/release/app-release.apk Raad-Demo.apk
+          "$tools/apksigner" verify --verbose Raad-Demo.apk
+          "$tools/aapt" dump badging Raad-Demo.apk > badge.txt
+          grep "^package: name='com.radwan.raadpharmacy.demo'" badge.txt
+          "$tools/aapt" dump permissions Raad-Demo.apk | tee permissions.txt
+          if grep -E 'android.permission.(INTERNET|READ_CONTACTS|SEND_SMS|REQUEST_INSTALL_PACKAGES)' permissions.txt; then exit 1; fi
+          sha256sum Raad-Demo.apk
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('Raad-Demo.apk') != ''
+        with:
+          name: Raad-Demo
+          path: Raad-Demo.apk
+          compression-level: 0
+      - name: Test demo
+        if: hashFiles('app/build.gradle.kts') != ''
+        run: gradle :app:testDebugUnitTest --tests '*Demo*Test' --console=plain
