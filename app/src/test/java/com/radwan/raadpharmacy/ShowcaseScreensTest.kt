@@ -43,6 +43,7 @@ class ShowcaseScreensTest {
     @Test fun capture() {
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Baghdad"))
         val app = ApplicationProvider.getApplicationContext<Application>()
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(app)
         runBlocking(Dispatchers.IO) { DemoInstaller.prepare(app) }
         lateinit var model: PharmacyLedgerViewModel
         compose.runOnIdle { model = PharmacyLedgerViewModel(app) }
