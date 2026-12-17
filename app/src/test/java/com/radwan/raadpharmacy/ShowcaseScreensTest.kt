@@ -45,9 +45,28 @@ class ShowcaseScreensTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(app)
         runBlocking(Dispatchers.IO) { DemoInstaller.prepare(app) }
+        runBlocking(Dispatchers.IO) {
+            val dao = PharmacyLedgerDatabase.get(app).dao()
+            val c = dao.getCustomerById(DemoLedger.id("customer/0"))!!.toModel()
+            val movements = dao.getEntries().map { it.toModel() }.filter { it.customerId == c.id }
+            val statement = StatementSnapshot(c, movements, customerBalance(c, movements),
+                movements.filter { it.type == EntryType.DEBT }.sumOf { it.amount },
+                movements.filter { it.type == EntryType.PAYMENT }.sumOf { it.amount })
+            StatementDocumentRenderer.createPng(app, statement).copyTo(File(folder,"receipt.png"),true)
+        }
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         lateinit var model: PharmacyLedgerViewModel
         compose.runOnIdle { model = PharmacyLedgerViewModel(app) }
         val vm = model
+        repeat(120) {
+            if (vm.entries.value.size != 300 || vm.customers.value.size != 30) {
+                Thread.sleep(65)
+                main.idle()
+                compose.waitForIdle()
+            }
+        }
+        check(vm.entries.value.size == 300 && vm.customers.value.size == 30)
+
         val tabs = listOf(
             LedgerNavigationItem(Routes.HOME, "الرئيسية", Icons.Rounded.Home),
             LedgerNavigationItem(Routes.CUSTOMERS, "الزبائن", Icons.Rounded.Groups),
@@ -95,7 +114,7 @@ class ShowcaseScreensTest {
         }
         compose.waitUntil(timeoutMillis = 30000) { vm.entries.value.size == 300 && vm.customers.value.size == 30 }
         fun settle() {
-            repeat(5) { compose.waitForIdle(); Thread.sleep(140); compose.mainClock.advanceTimeBy(180L) }
+            repeat(5) { compose.waitForIdle(); Thread.sleep(140); main.idle(); compose.mainClock.advanceTimeBy(180L) }
             compose.waitForIdle()
         }
         fun save(name: String, node: SemanticsNodeInteraction = compose.onNodeWithTag("screen")) {
