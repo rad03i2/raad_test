@@ -1,0 +1,49 @@
+name: Iraqi Arabic showcase narration
+on:
+  push:
+    branches: ['showcase/screens']
+    paths: ['tools/promo/**', '.github/workflows/narration.yml']
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    env:
+      HF_HUB_DISABLE_XET: '1'
+      HF_HUB_DOWNLOAD_TIMEOUT: '180'
+      HF_HUB_DISABLE_PROGRESS_BARS: '1'
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare CPU narration tools
+        run: |
+          pip install -q uv
+          uv venv
+          uv pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install habibi-tts==0.1.3 'transformers<5' 'huggingface-hub<1' 'numpy<2.3' faster-whisper
+      - name: Produce the audio cues for the demo
+        run: .venv/bin/python -u tools/promo/narrate.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Arabic-audio
+          path: narration/*.wav
+          if-no-files-found: warn
+          retention-days: 3
+      - name: Check spoken lines
+        run: |
+          .venv/bin/python - <<'PY'
+          from faster_whisper import WhisperModel
+          from pathlib import Path
+          model=WhisperModel("medium",device="cpu",compute_type="int8",cpu_threads=4)
+          for f in sorted(Path('narration').glob('*.wav')):
+              parts,_=model.transcribe(str(f), language='ar',beam_size=4,condition_on_previous_text=False)
+              print(f.name,' '.join(p.text for p in parts),flush=True)
+          PY
