@@ -80,6 +80,15 @@ for seed in [33,86,41,102,18]:
 if not choices: choices.append((1,seed,m))
 _,seed,ref=min(choices,key=lambda t:t[0])
 print('Chosen synthetic seed',seed)
-for j,(sec,line) in enumerate(cues,1):
-    _,wav=say(line,sec,190+j,ref,s+' ',20)
+
+# Pickups with colloquial spelling to avoid ambiguous pronunciations.
+takes=[
+ [(1,3.42,"دُكتُور، إشگَد باقِي عَلَيّه مِن الحِساب؟"),(2,3.62,"هذا السُّؤال تِسمَعَه كُل يوم بالصَّيدليّة."),(6,4.58,"وتِعرَف شُوكت اشترى، وشوكت سَدَّد، ومِنُو سَجَّل الحَرَكة.")],
+ [(7,4.62,"تريد تِرسِل الحِساب؟ راجِع الكَشف، وشارِكَه عَلى الواتساب."),(8,4.22,"واللّي تأخّر بالتّسديد، تِعرَف المَبلَغ ومُدّة التّأخير."),(9,4.14,"وبِنِهاية الدَّوام، تِشوف تَحصيلات اليوم، ومَجموع الدّيون.")],
+ [(13,4.65,"عِندَك فِكرة تَطبيق لِمَشروعَك؟ راسِلني، ونِشتغِل عَليها سَوَه."),(14,3.72,"دُكتور، شْگَد بَاقِي عَلَيَّ مِن الحِسَاب؟"),(15,4.3,"تاريخ الشِّراء والتَّسديد، واسم الصَّيدلي اللِّي سَجَّلها.")],
+]
+idx=int(os.getenv('PICKUP_SET','0'))
+jobs=takes[idx-1] if idx else [(i,d,t) for i,(d,t) in enumerate(cues,1)]
+for j,sec,line in jobs:
+    _,wav=say(line,sec,440+j,ref,s+' ',16)
     save('%02d'%j,wav)
