@@ -23,7 +23,19 @@ def piper_record():
     model,config=[hf_hub_download('rhasspy/piper-voices',f+ext) for ext in ('','.json')]
     voice=PiperVoice.load(model,config_path=config)
     voice.use_tashkeel=False  # Retain manually entered case endings.
-    for i,(_,text) in enumerate(lines,1):
+    # Number and hamza pronunciation tests. Keep the written copy unchanged.
+    takes={1:lines[0][1], 5:lines[4][1], 9:'وَفِي نِهَايَةِ الدَّوَامِ، رَاجِعِ التَّحْصِيلَاتِ وَالدُّيُونَ.',
+           11:'يَا دُكْتُورُ، كَمْ تَبَقَّى عَلَيَّ مِنَ الْحِسَابِ؟',
+           12:'يَا دُكْتُورُ، مَا الْمَبْلَغُ الْمُتَبَقِّي عَلَيَّ؟',
+           15:lines[4][1].replace('مِئَةٌ','مِيئَةٌ'),
+           25:lines[4][1].replace('مِئَةٌ','مِأَةٌ'),
+           35:lines[4][1].replace('مِئَةٌ','مِءَةٌ'),
+           45:lines[4][1].replace('مِئَةٌ','مِائَةٌ'),
+           55:lines[4][1].replace('مِئَةٌ','مِئَتُنْ'),
+           16:'تَابِعْ مَوَاعِيدَ الشِّرَاءِ وَالسَّدَادِ، وَمَنْ سَجَّلَ كُلَّ حَرَكَةٍ.',
+           19:'فِي نِهَايَةِ الدَّوَامِ، رَاجِعْ تَحْصِيلَاتِكَ وَالدُّيُونَ.'}
+    for i,text in takes.items():
+        print(i, [''.join(q) for q in voice.phonemize(text)])
         with wave.open('narration/%02d.wav'%i,'wb') as fp:
             voice.synthesize_wav(text,fp,syn_config=SynthesisConfig(length_scale=1.,noise_scale=.49,noise_w_scale=.59))
 def msa_record(group):
