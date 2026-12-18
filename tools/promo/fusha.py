@@ -22,6 +22,7 @@ def piper_record():
     f='ar/ar_JO/kareem/medium/ar_JO-kareem-medium.onnx'
     model,config=[hf_hub_download('rhasspy/piper-voices',f+ext) for ext in ('','.json')]
     voice=PiperVoice.load(model,config_path=config)
+    voice.use_tashkeel=False  # Retain manually entered case endings.
     for i,(_,text) in enumerate(lines,1):
         with wave.open('narration/%02d.wav'%i,'wb') as fp:
             voice.synthesize_wav(text,fp,syn_config=SynthesisConfig(length_scale=1.,noise_scale=.49,noise_w_scale=.59))

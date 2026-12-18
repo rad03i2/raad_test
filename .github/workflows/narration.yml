@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        set: [0, 1, 2, 3, 4]
+        set: [0]
     timeout-minutes: 32
     env:
       PICKUP_SET: ${{ matrix.set }}
